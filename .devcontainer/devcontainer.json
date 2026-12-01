@@ -1,0 +1,21 @@
+{
+  "name": "Scala 3",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "scalameta.metals"
+      ],
+      "settings": {
+        "files.watcherExclude": {
+          "**/target": true,
+          "**/.bloop": true,
+          "**/.metals": true
+        }
+      }
+    }
+  },
+  "remoteUser": "vscode"
+}
