@@ -5,6 +5,7 @@ import scala.util.Try
 import scala.util.Success
 import scala.util.Failure
 import scala.annotation.tailrec
+import scala.util.Using
 
 @main def part1(): Unit =
   val board = IdBoard.fromFile("day1/input.txt")
@@ -42,19 +43,22 @@ object IdBoard:
   def empty: IdBoard = IdBoard(Map.empty)
 
   def fromFile(file: String): Try[IdBoard] =
-    val source = Source.fromResource(file)
-    val lines = source.getLines()
+    Using.resource(Source.fromResource(file)): source =>
+      val source = Source.fromResource(file)
+      val lines = source.getLines()
 
-    @tailrec
-    def loop(board: IdBoard): Try[IdBoard] =
-      if (!lines.hasNext) Success(board)
-      else
-        val line = lines.next()
-        line.toLongOption match
-          case Some(id) =>
-            val newScorer = board.readId(id)
-            loop(newScorer)
-          case None =>
-            Failure(new Throwable(s"Element $line cannot be parsed in a long"))
+      @tailrec
+      def loop(board: IdBoard): Try[IdBoard] =
+        if (!lines.hasNext) Success(board)
+        else
+          val line = lines.next()
+          line.toLongOption match
+            case Some(id) =>
+              val newScorer = board.readId(id)
+              loop(newScorer)
+            case None =>
+              Failure(
+                new Throwable(s"Element $line cannot be parsed in a long")
+              )
 
-    loop(empty)
+      loop(empty)
