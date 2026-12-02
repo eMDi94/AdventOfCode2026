@@ -44,7 +44,6 @@ object IdBoard:
 
   def fromFile(file: String): Try[IdBoard] =
     Using.resource(Source.fromResource(file)): source =>
-      val source = Source.fromResource(file)
       val lines = source.getLines()
 
       @tailrec
