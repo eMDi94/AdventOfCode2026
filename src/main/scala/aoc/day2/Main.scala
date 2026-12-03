@@ -20,10 +20,10 @@ import scala.util.Failure
 @main def part2(): Unit =
   val travel = Travel(waypointsOrder.toList)
 
-  val result = for {
+  val result = for
     instructions <- readInstructions("day2/input.txt")
     result <- travel.followLongestInstructions(instructions, Waypoint.Red)
-  } yield result
+  yield result
 
   result match
     case Failure(exception) =>
@@ -66,7 +66,7 @@ case class Travel(waypointsOrder: List[Waypoint]):
       instructions match
         case Nil => Success(acc._1)
         case _   =>
-          val search = for {
+          val search = for
             searchOrder <- longestPathsMap
               .get(currentWaypoint)
               .fold(
@@ -77,7 +77,7 @@ case class Travel(waypointsOrder: List[Waypoint]):
                 Success(_)
               )
             result <- instructions.removeAny(searchOrder)
-          } yield result
+          yield result
 
           search match
             case Failure(exception)                      => Failure(exception)
@@ -116,9 +116,8 @@ enum Waypoint(val id: String):
 
 object Waypoint:
   def fromId(id: String): Option[Waypoint] =
-    Waypoint.values.collectFirst {
+    Waypoint.values.collectFirst:
       case w if w.id == id => w
-    }
 
 def readInstructions(file: String): Try[List[Waypoint]] =
   Using.resource(Source.fromResource(file)): source =>
