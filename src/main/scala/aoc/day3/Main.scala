@@ -35,11 +35,10 @@ case class Forest(data: Vector[Char], rows: Int, cols: Int):
       .sum
 
   def everyRotationSquares: Int =
-    val points = for
+    val points = (for
       row <- 0 until rows
       col <- 0 until cols if this(row, col) == '#'
-    yield Point(row, col)
-    val pointSet = points.toSet
+    yield Point(row, col)).toSet
 
     val squaresFound = for
       (p1, i) <- points.zipWithIndex
@@ -56,7 +55,7 @@ case class Forest(data: Vector[Char], rows: Int, cols: Int):
 
       p3 = Point(bx2 / 2, by2 / 2)
       p4 = Point(cx2 / 2, cy2 / 2)
-      if pointSet.contains(p3) && pointSet.contains(p4)
+      if points.contains(p3) && points.contains(p4)
     yield (p1, p2)
 
     squaresFound.size / 2
@@ -69,6 +68,4 @@ object Forest:
       val data = lines.flatMap(_.toVector)
       Forest(data, rows, cols)
 
-case class Point(x: Int, y: Int):
-  def -**(other: Point): Int =
-    math.pow(other.x - x, 2).toInt + math.pow(other.y - y, 2).toInt
+case class Point(x: Int, y: Int)
