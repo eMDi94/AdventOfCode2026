@@ -6,76 +6,105 @@ import scala.util.Try
 import scala.util.Failure
 import scala.util.Success
 
-@main def part1(): Unit =
+@main def solution(): Unit =
   parseFile("day7/input.txt") match
     case Failure(exception) =>
       println(exception.getMessage())
-    case Success(instructionList) =>
-      instructionList("SHOVEL") match
-        case Some(point) =>
-          println(s"The result of part 1 is (${point.x}, ${point.y})")
-        case None => println("SHOVEL cannot be found")
+    case Success(equations) =>
+      val solved = equations.foldLeft(Map.empty[Id, Equation]):
+        (solved, equation) =>
+          val reduced = solved.foldLeft(equation):
+            case (eq, (id, form)) => eq.substitute(id, form)
 
-case class InstructionList(locations: List[Location]):
-  private val locationMap =
-    locations.map(location => location.id -> location.instruction).toMap
+          reduced.coefficients.headOption match
+            case Some((id, k)) =>
+              val form = reduced * (Rational(BigInt(1)) / k)
+              solved.view.mapValues(_.substitute(id, form)).toMap + (id -> form)
+            case None => solved
 
-  def apply(searchedId: Id): Option[Point2D] =
-    locationMap
-      .get(searchedId)
-      .flatMap(evaluate)
+      List(("part1", "SHOVEL"), ("part2", "X")).foreach: item =>
+        val (part, search) = item
+        solved.get(search) match
+          case Some(Equation(_, (x, y))) =>
+            println(s"$part: The solution is $x,$y")
+          case None => println(s"$part: cannot find id $search")
 
-  def evaluate(instruction: LocationInstruction): Option[Point2D] =
-    instruction match
-      case LocationInstruction.At(point)          => Some(point)
-      case LocationInstruction.From(id, distance) =>
-        locationMap
-          .get(id)
-          .flatMap(fromInstruction =>
-            evaluate(fromInstruction).map(_ + distance)
-          )
-      case LocationInstruction.Between(id1, id2) =>
-        for
-          instruction1 <- locationMap.get(id1)
-          instruction2 <- locationMap.get(id2)
-          point1 <- evaluate(instruction1)
-          point2 <- evaluate(instruction2)
-        yield point1 *|* point2
+case class Equation(coefficients: Map[Id, Rational], rhs: (Rational, Rational)):
+  def *(multiplier: Rational): Equation =
+    Equation(
+      coefficients.map((key, value) => (key, value * multiplier)),
+      (rhs._1 * multiplier, rhs._2 * multiplier)
+    )
 
-case class Location(id: Id, instruction: LocationInstruction)
+  def -(other: Equation): Equation =
+    val newCoefficients = other.coefficients.foldLeft(coefficients):
+      (acc, item) =>
+        val (key, value) = item
+        val newValue = acc.getOrElse(key, Rational.zero) - value
+        if newValue.isZero then acc.removed(key)
+        else acc + (key -> newValue)
+    Equation(newCoefficients, (rhs._1 - other.rhs._1, rhs._2 - other.rhs._2))
 
-case class Point2D(x: Int, y: Int):
-  def +(other: Point2D): Point2D = Point2D(x + other.x, y + other.y)
-  def *|*(other: Point2D): Point2D =
-    val midX = (x + other.x) / 2
-    val midY = (y + other.y) / 2
-    Point2D(midX, midY)
+  def substitute(id: Id, solved: Equation): Equation =
+    coefficients.get(id) match
+      case Some(k) => this - solved * k
+      case None    => this
 
 type Id = String
 
-enum LocationInstruction:
-  case At(val point: Point2D)
-  case From(id: Id, distance: Point2D)
-  case Between(id1: Id, id2: Id)
+case class Rational private (num: BigInt, den: BigInt = 1):
+  def +(other: Rational): Rational =
+    Rational(num * other.den + other.num * den, den * other.den)
+  def -(other: Rational): Rational =
+    Rational(num * other.den - other.num * den, den * other.den)
+  def *(other: Rational): Rational = Rational(num * other.num, den * other.den)
+  def /(other: Rational): Rational = Rational(num * other.den, den * other.num)
+  def isZero: Boolean = num == 0
+  override def toString(): String =
+    if den == 1 then num.toString else s"$num/$den"
 
-def parseFile(file: String): Try[InstructionList] =
+object Rational:
+  def apply(num: BigInt, den: BigInt = 1): Rational =
+    require(den != 0, "denominator is 0")
+    val g = num.gcd(den) * den.signum
+    new Rational(num / g, den / g)
+
+  val zero: Rational = Rational(0)
+
+object R:
+  def unapply(s: String): Option[Rational] =
+    Try(BigInt(s)).map(Rational(_)).toOption
+
+def parseFile(file: String): Try[List[Equation]] =
   Using.resource(Source.fromResource(file)): source =>
-    source.getLines().map(parseLine).toList.sequence.map(InstructionList(_))
+    source.getLines().map(parseLine).toList.sequence
 
-def parseLine(line: String): Try[Location] =
+def parseLine(line: String): Try[Equation] =
   line match
-    case s"$id is at ${I(x)},${I(y)}" =>
-      Success(Location(id, LocationInstruction.At(Point2D(x, y))))
-    case s"$id is between $p1 and $p2" =>
-      Success(Location(id, LocationInstruction.Between(p1, p2)))
-    case s"$id is ${I(x)},${I(y)} from $origin" =>
-      Success(Location(id, LocationInstruction.From(origin, Point2D(x, y))))
-    case _ =>
-      Failure(new Throwable(s"Unparsable line $line"))
-
-object I:
-  def unapply(s: String): Option[Int] =
-    s.toIntOption
+    case s"$id is at ${R(x)},${R(y)}" =>
+      Success(Equation(Map(id -> Rational(BigInt(1))), (x, y)))
+    case s"$id is between $point1 and $point2" =>
+      Success(
+        Equation(
+          Map(
+            id -> Rational(BigInt(2)),
+            point1 -> Rational(BigInt(-1)),
+            point2 -> Rational(BigInt(-1))
+          ),
+          (Rational(BigInt(0)), Rational(BigInt(0)))
+        )
+      )
+    case s"$id is ${R(x)},${R(y)} from $point" =>
+      Success(
+        Equation(
+          Map(
+            id -> Rational(BigInt(1)),
+            point -> Rational(BigInt(-1))
+          ),
+          (x, y)
+        )
+      )
+    case _ => Failure(new Throwable(s"Cannot parse $line"))
 
 extension [T](list: List[Try[T]])
   def sequence: Try[List[T]] =
